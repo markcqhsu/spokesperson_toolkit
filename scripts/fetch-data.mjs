@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { fetchForex } from './forex.mjs';
+import { assertTaipeiWindow } from './time-window.mjs';
 
 async function fetchJson(url, opts) {
   const res = await fetch(url, opts);
@@ -159,6 +160,9 @@ async function fetchDowJones() {
 }
 
 async function main() {
+  // 14:30 盤後定價交易結束後，當天收盤數字才固定。
+  assertTaipeiWindow('完整抓取', '14:30', '23:59');
+
   const [forex, market, honchuan, usMarket, oilMoe, oilCnyes] = await Promise.all([
     loadForex(),
     fetchMarket(),

@@ -203,7 +203,39 @@ const SOURCE_LABELS = {
   us_market: '美股道瓊',
 };
 
+// 排程觸發：GitHub 自己的 schedule 會延遲好幾個小時，改由這裡準時呼叫
+// workflow_dispatch。GITHUB_TOKEN 是 Worker secret（只限本 repo、Actions 寫入）。
+const DISPATCH_URL =
+  'https://api.github.com/repos/markcqhsu/spokesperson_toolkit/actions/workflows/daily-fetch.yml/dispatches';
+const CRON_JOBS = {
+  '0 6 * * MON-FRI': 'forex-snapshot',
+  '30 11 * * MON-FRI': 'fetch',
+};
+
+async function dispatchWorkflow(job, env) {
+  if (!env.GITHUB_TOKEN) throw new Error('缺少 GITHUB_TOKEN secret');
+  const res = await fetch(DISPATCH_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      // GitHub API 會拒絕沒有 User-Agent 的請求。
+      'User-Agent': 'spokesperson-toolkit-proxy',
+    },
+    body: JSON.stringify({ ref: 'main', inputs: { job } }),
+  });
+  if (!res.ok) throw new Error(`觸發 ${job} 失敗 -> ${res.status} ${await res.text()}`);
+  console.log(`已觸發 ${job}`);
+}
+
 export default {
+  async scheduled(controller, env) {
+    const job = CRON_JOBS[controller.cron];
+    if (!job) throw new Error(`未知的 cron: ${controller.cron}`);
+    await withRetry(() => dispatchWorkflow(job, env));
+  },
+
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { headers: corsHeaders() });

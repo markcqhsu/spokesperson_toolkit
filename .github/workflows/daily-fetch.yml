@@ -1,24 +1,31 @@
 name: Daily data fetch
 
+# 不用 GitHub 的 schedule（實測會延遲好幾個小時），改由 Cloudflare Worker 的
+# Cron Trigger 在台北時間 14:00／19:30 呼叫 workflow_dispatch，見 worker/。
 on:
-  schedule:
-    - cron: '0 6 * * 1-5'  # 14:00 Taipei — forex snapshot
-    - cron: '30 11 * * 1-5'  # 19:30 Taipei — full fetch
   workflow_dispatch:
+    inputs:
+      job:
+        description: '要執行的工作'
+        type: choice
+        options:
+          - fetch
+          - forex-snapshot
+        default: fetch
 
 permissions:
   contents: write
 
 jobs:
   forex-snapshot:
-    if: github.event.schedule == '0 6 * * 1-5'
+    if: inputs.job == 'forex-snapshot'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
 
       - run: node scripts/fetch-forex-snapshot.mjs
 
@@ -31,14 +38,14 @@ jobs:
           git push
 
   fetch:
-    if: github.event.schedule == '30 11 * * 1-5' || github.event_name == 'workflow_dispatch'
+    if: inputs.job == 'fetch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
 
       - run: node scripts/fetch-data.mjs
         env:

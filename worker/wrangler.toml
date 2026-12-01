@@ -1,3 +1,12 @@
 name = "spokesperson-toolkit-proxy"
 main = "src/index.js"
 compatibility_date = "2026-08-01"
+
+# 時間是 UTC：06:00 = 台北 14:00（匯率快照）、11:30 = 台北 19:30（完整抓取）。
+# 星期用英文縮寫，因為 Cloudflare 的數字星期跟一般 cron 不同（1 是週日）。
+# 這兩個字串要跟 src/index.js 的 CRON_JOBS 完全一致。
+[triggers]
+crons = ["0 6 * * MON-FRI", "30 11 * * MON-FRI"]
+
+[observability]
+enabled = true
